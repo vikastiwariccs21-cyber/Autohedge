@@ -1,74 +1,98 @@
 """
-Jupiter Price API V3 – fetch token prices on Solana.
-API docs: https://dev.jup.ag (see /price/v3).
+Indian stock price helper.
+
+This keeps the existing module name for compatibility while replacing token
+pricing with NSE/BSE equity price lookup.
 """
 
 import json
-import os
-from typing import List, Union
+from typing import Any, List, Union
 
-import httpx
+import yfinance as yf
 from loguru import logger
 
-JUPITER_PRICE_BASE = "https://api.jup.ag"
 
-
-def get_token_price(
-    ids: Union[str, List[str]],
-) -> str:
-    """
-    Get USD prices for one or more Solana token mint addresses via Jupiter Price API V3.
-
-    Parameters
-    ----------
-    ids : str or list of str
-        Token mint address(es). Pass a single address string or a list of addresses.
-        Example: "So11111111111111111111111111111111111111112" (wrapped SOL)
-        or ["So11111111111111111111111111111111111111112", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"]
-    API key is read from JUPITER_API_KEY in .env (https://portal.jup.ag).
-
-    Returns
-    -------
-    str
-        JSON string of the response: token mint address(es) as keys, each value has at
-        least `decimals`, `usdPrice`, and optionally `blockId`, `priceChange24h` and
-        other fields. Returns "{}" when ids is empty.
-
-    Raises
-    ------
-    httpx.HTTPError
-        On HTTP/network errors.
-
-    Examples
-    --------
-    >>> get_token_price("So11111111111111111111111111111111111111112")
-    >>> get_token_price(["So11111111111111111111111111111111111111112", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"])
-    """
+def _to_symbols(ids: Union[str, List[str]]) -> list[str]:
     if isinstance(ids, list):
-        ids_param = ",".join(ids)
+        items = ids
     else:
-        ids_param = ids
+        items = [part.strip() for part in ids.split(",")]
+    return [item.strip().upper() for item in items if item and item.strip()]
 
-    if not ids_param or not ids_param.strip():
-        logger.warning("get_token_price: ids is empty")
+
+def _price_payload(symbol: str) -> dict[str, Any]:
+    ticker = yf.Ticker(symbol)
+    fast_info = getattr(ticker, "fast_info", {}) or {}
+
+    def _extract(mapping: Any, *keys: str) -> Any:
+        if isinstance(mapping, dict):
+            for key in keys:
+                if key in mapping and mapping[key] is not None:
+                    return mapping[key]
+        return None
+
+    price = _extract(fast_info, "lastPrice", "last_price")
+    if price is None:
+        try:
+            history = ticker.history(period="1d", interval="1m")
+            if history is not None and not history.empty:
+                price = float(history["Close"].dropna().iloc[-1])
+        except Exception:
+            price = None
+
+    info = {}
+    try:
+        info = ticker.info or {}
+    except Exception:
+        info = {}
+
+    day_high = _extract(fast_info, "dayHigh", "day_high")
+    day_low = _extract(fast_info, "dayLow", "day_low")
+    previous_close = _extract(
+        fast_info, "previousClose", "previous_close"
+    )
+    volume = _extract(fast_info, "volume")
+
+    change = None
+    change_percent = None
+    if price is not None and previous_close:
+        change = float(price) - float(previous_close)
+        if float(previous_close):
+            change_percent = (change / float(previous_close)) * 100
+
+    return {
+        "symbol": symbol,
+        "ltp": price,
+        "currency": info.get("currency", "INR"),
+        "previous_close": previous_close,
+        "day_high": day_high,
+        "day_low": day_low,
+        "volume": volume,
+        "change": change,
+        "change_percent": change_percent,
+        "market_cap": info.get("marketCap"),
+        "exchange": info.get("exchange"),
+    }
+
+
+def get_stock_price(ids: Union[str, List[str]]) -> str:
+    """Get live or latest available Indian equity prices for one or more symbols."""
+    symbols = _to_symbols(ids)
+    if not symbols:
+        logger.warning("get_stock_price: ids is empty")
         return "{}"
 
-    url = f"{JUPITER_PRICE_BASE}/price/v3"
-    params = {"ids": ids_param}
-    headers = {}
+    out: dict[str, Any] = {}
+    for symbol in symbols:
+        try:
+            out[symbol] = _price_payload(symbol)
+        except Exception as exc:
+            logger.error("get_stock_price failed for {}: {}", symbol, exc)
+            out[symbol] = {"symbol": symbol, "error": str(exc)}
 
-    key = os.getenv("JUPITER_API_KEY")
+    return json.dumps(out, default=str)
 
-    if key:
-        headers["x-api-key"] = key
 
-    try:
-        with httpx.Client(timeout=10) as client:
-            resp = client.get(
-                url, params=params, headers=headers or None
-            )
-            resp.raise_for_status()
-            return json.dumps(resp.json())
-    except httpx.HTTPError as e:
-        logger.error(f"Jupiter price API request failed: {e}")
-        raise
+def get_token_price(ids: Union[str, List[str]]) -> str:
+    """Compatibility alias for get_stock_price."""
+    return get_stock_price(ids)

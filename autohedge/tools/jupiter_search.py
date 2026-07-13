@@ -1,67 +1,84 @@
 """
-Jupiter Tokens API V2 – search tokens by symbol, name or mint address.
-API docs: https://dev.jup.ag (see /tokens/v2/search).
+Indian stock symbol search helper.
+
+This keeps the existing module name for compatibility while replacing the
+crypto token search behavior with NSE/BSE symbol discovery.
 """
 
 import json
-import os
+from typing import Any
 
-import httpx
+import yfinance as yf
 from loguru import logger
 
-JUPITER_TOKENS_BASE = "https://api.jup.ag/tokens/v2"
+
+def _normalize_result(result: dict[str, Any]) -> dict[str, Any]:
+    symbol = result.get("symbol") or result.get("ticker") or ""
+    return {
+        "symbol": symbol,
+        "name": result.get("shortname")
+        or result.get("longname")
+        or result.get("name")
+        or "",
+        "exchange": result.get("exchange")
+        or result.get("exchangeName")
+        or result.get("exchangeTimezoneName")
+        or "",
+        "type": result.get("quoteType") or result.get("type") or "",
+        "currency": result.get("currency") or "",
+    }
+
+
+def _search_yfinance(query: str) -> list[dict[str, Any]]:
+    search_cls = getattr(yf, "Search", None)
+    if search_cls is None:
+        return []
+
+    try:
+        search = search_cls(query, max_results=10)
+        quotes = getattr(search, "quotes", None)
+        if quotes is None and isinstance(search, dict):
+            quotes = search.get("quotes", [])
+        return [
+            _normalize_result(quote)
+            for quote in (quotes or [])
+            if isinstance(quote, dict) and quote.get("symbol")
+        ]
+    except Exception as exc:
+        logger.debug("yfinance search failed for {}: {}", query, exc)
+        return []
+
+
+def _heuristic_indian_symbols(query: str) -> list[dict[str, Any]]:
+    base = query.strip().upper().replace(" ", "")
+    candidates: list[dict[str, Any]] = []
+    for suffix, exchange in ((".NS", "NSE"), (".BO", "BSE")):
+        candidates.append(
+            {
+                "symbol": f"{base}{suffix}",
+                "name": query.strip(),
+                "exchange": exchange,
+                "type": "EQUITY",
+                "currency": "INR",
+            }
+        )
+    return candidates
+
+
+def search_symbols(query: str) -> str:
+    """Search for Indian stock symbols by company name or ticker fragment."""
+    if not query or not query.strip():
+        logger.warning("search_symbols: query is empty")
+        return "[]"
+
+    normalized_query = query.strip()
+    results = _search_yfinance(normalized_query)
+    if not results:
+        results = _heuristic_indian_symbols(normalized_query)
+
+    return json.dumps(results, default=str)
 
 
 def search_tokens(query: str) -> str:
-    """
-    Search for Solana tokens by symbol, name, or mint address via Jupiter Tokens API V2.
-    API key is read from JUPITER_API_KEY in .env (https://portal.jup.ag).
-
-    Parameters
-    ----------
-    query : str
-        Search string: token symbol, name, or mint address.
-        Use comma-separated mint addresses to look up multiple mints (max 100).
-        Symbol/name search returns up to 20 results by default.
-
-    Returns
-    -------
-    str
-        JSON string: array of token info objects (id, name, symbol, icon, decimals,
-        holderCount, fdv, mcap, usdPrice, liquidity, organicScore, isVerified, tags,
-        etc.). Returns "[]" when query is empty.
-
-    Raises
-    ------
-    httpx.HTTPError
-        On HTTP/network errors.
-
-    Examples
-    --------
-    >>> search_tokens("USDC")
-    >>> search_tokens("So11111111111111111111111111111111111111112")
-    >>> search_tokens("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v,So11111111111111111111111111111111111111112")
-    """
-    if not query or not query.strip():
-        logger.warning("search_tokens: query is empty")
-        return "[]"
-
-    url = f"{JUPITER_TOKENS_BASE}/search"
-    params = {"query": query.strip()}
-    headers = {}
-
-    key = os.getenv("JUPITER_API_KEY")
-
-    if key:
-        headers["x-api-key"] = key
-
-    try:
-        with httpx.Client(timeout=10) as client:
-            resp = client.get(
-                url, params=params, headers=headers or None
-            )
-            resp.raise_for_status()
-            return json.dumps(resp.json())
-    except httpx.HTTPError as e:
-        logger.error(f"Jupiter tokens search request failed: {e}")
-        raise
+    """Compatibility alias for search_symbols."""
+    return search_symbols(query)

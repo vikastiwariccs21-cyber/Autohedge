@@ -32,9 +32,10 @@ pydantic = "*"
 loguru = "*"
 swarm-models = "*"
 httpx = "*"
-solders = "*"
 yfinance = "*"
 python-dotenv = "*"
+smartapi-python = "*"
+pyotp = "*"
 
 
 [tool.poetry.group.lint.dependencies]

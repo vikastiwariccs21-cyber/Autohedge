@@ -17,7 +17,7 @@ from autohedge.env_loader import load_env, require_openai_key
 load_env()
 if not require_openai_key():
     Console().print(
-        "[yellow]Warning: OPENAI_API_KEY not set. Set it in .env or export it.[/]"
+        "[yellow]Warning: OPENAI_API_KEY not set. Set it in .env or export it for Gemini.[/]"
     )
 
 try:
@@ -39,7 +39,7 @@ BANNER_ART = r"""
 """
 
 TIPS = [
-    "Enter a task prompt to run (e.g. 'Analyze NVDA for 50k allocation')",
+    "Enter a task prompt to run (e.g. 'Analyze RELIANCE.NS for 50k allocation')",
     "Type 'quit' or 'exit' to leave",
     "Type 'help' or '?' for commands",
 ]
@@ -192,7 +192,7 @@ def _build_parser() -> argparse.ArgumentParser:
         description="AutoHedge — interactive REPL for running research and hedging tasks.",
         epilog="""
 Commands (when running the REPL):
-  <task>     Run a task (e.g. 'Analyze NVDA for 50k allocation')
+    <task>     Run a task (e.g. 'Analyze RELIANCE.NS for 50k allocation')
   help, ?, h Show in-REPL tips
   quit, exit, q  Exit the REPL
 

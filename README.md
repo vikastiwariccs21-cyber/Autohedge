@@ -3,15 +3,15 @@
 [![Join our Discord](https://img.shields.io/badge/Discord-Join%20our%20server-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/VapjxpSyHC3) [![Subscribe on YouTube](https://img.shields.io/badge/YouTube-Subscribe-red?style=for-the-badge&logo=youtube&logoColor=white)](https://www.youtube.com/@kyegomez3242) [![Connect on LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-blue?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/kye-g-38759a207/) [![Follow on X.com](https://img.shields.io/badge/X.com-Follow-1DA1F2?style=for-the-badge&logo=x&logoColor=white)](https://x.com/swarms_corp)
 
 
-AutoHedge is an enterprise-grade autonomous agent hedge fund that trades on your behalf. It combines swarm intelligence and specialized AI agents to perform end-to-end market analysis, risk management, and execution with minimal human intervention.
+AutoHedge is an enterprise-grade autonomous agent trading system that trades on your behalf. It combines swarm intelligence and specialized AI agents to perform end-to-end market analysis, risk management, and execution with minimal human intervention.
 
-**Current support:** Full autonomous trading on Solana. **Coming soon:** Coinbase and additional exchanges.
+**Current support:** Full autonomous trading on Indian equities via Angel One SmartAPI.
 
 ---
 
 ## Overview
 
-AutoHedge is built to be the world's most powerful autonomous agent hedge fund. It runs continuous analysis, generates and validates trading theses, sizes risk, and executes orders across supported venues. The system is designed for institutional reliability: structured outputs, comprehensive logging, and a risk-first architecture that scales from single strategies to multi-venue, multi-asset deployment.
+AutoHedge is built to be a multi-agent Indian stock trading system. It runs continuous analysis, generates and validates trading theses, sizes risk, and executes orders across supported Indian market venues. The system is designed for institutional reliability: structured outputs, comprehensive logging, and a risk-first architecture that scales from single strategies to multi-venue, multi-asset deployment.
 
 ---
 
@@ -35,9 +35,9 @@ AutoHedge is built to be the world's most powerful autonomous agent hedge fund. 
 
 | Venue      | Status        | Notes                    |
 |-----------|----------------|--------------------------|
-| Solana    | Supported      | Full autonomous trading  |
-| Coinbase  | Coming soon    | In development           |
-| Other CEX | Roadmap        | Planned expansion        |
+| NSE/BSE    | Supported      | Full autonomous trading  |
+| Angel One  | Supported      | SmartAPI execution       |
+| Other brokers | Not supported | Intentionally excluded   |
 
 ---
 
@@ -52,17 +52,24 @@ pip install -U autohedge
 ### Environment Variables
 
 ```bash
-# Jupiter API (token price & search tools)
-# Get a key at https://portal.jup.ag
-JUPITER_API_KEY=
-
-# OpenAI (experimental agents)
+# Gemini OpenAI-compatible API
 OPENAI_API_KEY=
+GEMINI_MODEL="gemini-2.5-flash"
+OPENAI_API_BASE="https://generativelanguage.googleapis.com/v1beta/openai/"
+
+# Angel One SmartAPI
+ANGEL_ONE_API_KEY=
+ANGEL_ONE_CLIENT_CODE=
+ANGEL_ONE_PASSWORD=
+ANGEL_ONE_TOTP_SECRET=
+ANGEL_ONE_TOTP=
+ANGEL_ONE_ACCESS_TOKEN=
+ANGEL_ONE_REFRESH_TOKEN=
+ANGEL_ONE_FEED_TOKEN=
+
+# Workflow
 ANTHROPIC_API_KEY=
 WORKSPACE_DIR="agent_workspace"
-
-# Trading
-WALLET_PRIVATE_KEY=""
 ```
 
 See `.env.example` for a full reference.
@@ -110,6 +117,8 @@ MIT License. See [LICENSE](LICENSE) for details.
 ## Acknowledgments
 
 - [Swarms](https://swarms.ai) for the AI agent framework
+- [Angel One SmartAPI](https://smartapi.angelbroking.com/) for brokerage integration
+- [Google Gemini](https://ai.google.dev/) for the OpenAI-compatible model backend
 
 ---
 

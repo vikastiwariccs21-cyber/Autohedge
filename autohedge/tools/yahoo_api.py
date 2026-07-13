@@ -7,6 +7,8 @@ partial data when quoteSummary fails.
 
 import json
 import traceback
+from datetime import datetime, time
+from zoneinfo import ZoneInfo
 from typing import Any, Optional
 
 import yfinance as yf
@@ -210,6 +212,118 @@ def get_all_stock_data(
     if not ticker or not ticker.strip():
         logger.warning("get_all_stock_data: ticker is empty")
         return "{}"
+
+
+def get_market_status() -> str:
+    """Return the current Indian market session status in IST."""
+    now = datetime.now(ZoneInfo("Asia/Kolkata"))
+    is_weekday = now.weekday() < 5
+    open_time = time(9, 15)
+    close_time = time(15, 30)
+    pre_open_end = time(9, 15)
+
+    if not is_weekday:
+        session = "closed"
+    elif open_time <= now.time() <= close_time:
+        session = "open"
+    elif now.time() < pre_open_end:
+        session = "pre-open"
+    else:
+        session = "closed"
+
+    out = {
+        "market": "Indian Equities",
+        "exchange": ["NSE", "BSE"],
+        "timezone": "Asia/Kolkata",
+        "timestamp": now.isoformat(),
+        "session": session,
+        "is_weekday": is_weekday,
+    }
+    return json.dumps(out, default=str)
+
+
+def get_corporate_actions(ticker: str) -> str:
+    """Return splits, dividends, and other corporate actions for a ticker."""
+    if not ticker or not ticker.strip():
+        logger.warning("get_corporate_actions: ticker is empty")
+        return "{}"
+    symbol = ticker.strip().upper()
+    try:
+        t = yf.Ticker(symbol)
+        actions = getattr(t, "actions", None)
+        dividends = getattr(t, "dividends", None)
+        splits = getattr(t, "splits", None)
+        out: dict[str, Any] = {"symbol": symbol}
+        if actions is not None:
+            out["actions"] = _df_to_json_serializable(actions)
+        if dividends is not None:
+            out["dividends"] = _df_to_json_serializable(dividends)
+        if splits is not None:
+            out["splits"] = _df_to_json_serializable(splits)
+        return json.dumps(out, default=str)
+    except Exception as e:
+        logger.error("get_corporate_actions failed: {}\n{}", e, traceback.format_exc())
+        return "{}"
+
+
+def get_fundamentals(ticker: str) -> str:
+    """Return core fundamental metrics for a ticker."""
+    if not ticker or not ticker.strip():
+        logger.warning("get_fundamentals: ticker is empty")
+        return "{}"
+    symbol = ticker.strip().upper()
+    try:
+        t = yf.Ticker(symbol)
+        info, _ = _safe_info(t)
+        keys = [
+            "trailingPE",
+            "priceToBook",
+            "returnOnEquity",
+            "returnOnAssets",
+            "returnOnCapitalEmployed",
+            "epsTrailingTwelveMonths",
+            "dividendYield",
+            "debtToEquity",
+            "marketCap",
+            "sector",
+            "industry",
+            "beta",
+        ]
+        out = {"symbol": symbol}
+        out.update({key: info.get(key) for key in keys if key in info})
+        out["info"] = info
+        return json.dumps(out, default=str)
+    except Exception as e:
+        logger.error("get_fundamentals failed: {}\n{}", e, traceback.format_exc())
+        return "{}"
+
+
+def get_sector_data(ticker: str) -> str:
+    """Return sector and industry data for a ticker."""
+    if not ticker or not ticker.strip():
+        logger.warning("get_sector_data: ticker is empty")
+        return "{}"
+    symbol = ticker.strip().upper()
+    try:
+        t = yf.Ticker(symbol)
+        info, _ = _safe_info(t)
+        return json.dumps(
+            {
+                "symbol": symbol,
+                "sector": info.get("sector"),
+                "industry": info.get("industry"),
+                "longName": info.get("longName"),
+            },
+            default=str,
+        )
+    except Exception as e:
+        logger.error("get_sector_data failed: {}\n{}", e, traceback.format_exc())
+        return "{}"
+
+
+def get_index_data(index_symbol: str) -> str:
+    """Return quote and history for a market index."""
+    return get_all_stock_data(index_symbol)
     symbol = ticker.strip().upper()
     try:
         t = yf.Ticker(symbol)

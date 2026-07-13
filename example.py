@@ -6,5 +6,5 @@ trading_system = AutoHedge(
     description="Private Hedge Fund for Swarms Corp",
 )
 
-task = "Analyze the sentiment of oil market and provide a thesis on the overall market position and expected trends."
+task = "Analyze RELIANCE.NS for a long trade and provide a thesis on the overall market position and expected trends."
 print(trading_system.run(task=task))
